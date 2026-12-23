@@ -1,291 +1,207 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-    <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>VENCHOR — Restaurant AI Menu & QR Dashboard</title>
-    <script src="https://cdn.jsdelivr.net/npm/qrcodejs@1.0.0/qrcode.min.js"></script>
-    <style>
-        :root {
-            --bg: #0b0b0d;
-            --panel: #141418;
-            --panel-2: #1c1c22;
-            --gold: #f5bd35;
-            --text: #f6f3ea;
-            --muted: #a6a195;
-            --border: rgba(245, 189, 53, 0.25);
-        }
-
-        * {
-            box-sizing: border-box;
-        }
-
-        body {
-            margin: 0;
-            font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
-            background: radial-gradient(circle at top, #1b170e 0%, var(--bg) 55%);
-            color: var(--text);
-            min-height: 100vh;
-            padding: 20px;
-        }
-
-        .wrap {
-            max-width: 980px;
-            margin: 0 auto;
-        }
-
-        .top {
-            display: flex;
-            flex-wrap: wrap;
-            justify-content: space-between;
-            align-items: center;
-            gap: 12px;
-            padding: 18px 22px;
-            border: 1px solid var(--border);
-            border-radius: 16px;
-            background: var(--panel);
-        }
-
-        .brand {
-            font-size: 24px;
-            font-weight: 800;
-            letter-spacing: 2px;
-            color: var(--gold);
-        }
-
-        .muted {
-            color: var(--muted);
-            font-size: 13px;
-        }
-
-        .grid {
-            display: grid;
-            grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
-            gap: 16px;
-            margin-top: 16px;
-        }
-
-        .card {
-            background: var(--panel);
-            border: 1px solid var(--border);
-            border-radius: 16px;
-            padding: 18px;
-        }
-
-        h2 {
-            margin: 0 0 12px;
-            color: var(--gold);
-            font-size: 17px;
-        }
-
-        label {
-            display: block;
-            font-size: 12px;
-            color: var(--muted);
-            margin: 10px 0 5px;
-        }
-
-        input, button {
-            width: 100%;
-            padding: 11px 12px;
-            border-radius: 10px;
-            border: 1px solid var(--border);
-            background: var(--panel-2);
-            color: var(--text);
-            font-size: 14px;
-        }
-
-        button {
-            margin-top: 12px;
-            background: var(--gold);
-            color: #111;
-            font-weight: 700;
-            cursor: pointer;
-            border: none;
-        }
-
-            button.secondary {
-                background: var(--panel-2);
-                color: var(--gold);
-                border: 1px solid var(--border);
-            }
-
-            button:disabled {
-                opacity: 0.55;
-                cursor: not-allowed;
-            }
-
-        .row {
-            display: flex;
-            gap: 10px;
-        }
-
-            .row > * {
-                flex: 1;
-            }
-
-        .trial-bar {
-            height: 10px;
-            width: 100%;
-            background: var(--panel-2);
-            border-radius: 999px;
-            overflow: hidden;
-            margin-top: 8px;
-            border: 1px solid var(--border);
-        }
-
-        .trial-fill {
-            height: 100%;
-            width: 0%;
-            background: linear-gradient(90deg, #d49b1a, var(--gold));
-            transition: width 0.3s ease;
-        }
-
-        .status {
-            margin-top: 14px;
-            padding: 12px 14px;
-            border-radius: 12px;
-            background: var(--panel-2);
-            border: 1px solid var(--border);
-            font-size: 13px;
-            white-space: pre-wrap;
-        }
-
-            .status.ok {
-                border-color: rgba(46, 204, 113, 0.5);
-                color: #b7f5d0;
-            }
-
-            .status.err {
-                border-color: rgba(255, 92, 92, 0.5);
-                color: #ffc4c4;
-            }
-
-        table {
-            width: 100%;
-            border-collapse: collapse;
-            margin-top: 10px;
-            font-size: 13px;
-        }
-
-        th, td {
-            padding: 8px;
-            border-bottom: 1px solid rgba(255,255,255,0.08);
-            text-align: left;
-        }
-
-        th {
-            color: var(--gold);
-        }
-
-        #qrBox {
-            margin-top: 12px;
-            padding: 14px;
-            background: #fff;
-            border-radius: 12px;
-            display: inline-flex;
-            align-items: center;
-            justify-content: center;
-        }
-
-        .hidden {
-            display: none;
-        }
-    </style>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Create Your Business</title>
+    <link rel="stylesheet" href="style.css">
 </head>
 <body>
-    <div class="wrap">
-        <div class="top">
-            <div>
-                <div class="brand">VENCHOR</div>
-                <div class="muted">AI Menu Scanner • QR Ordering • 7-Day Free Trial</div>
-            </div>
-            <div style="min-width: 240px;">
-                <div id="trialText" class="muted">Trial: Login ke baad check hoga</div>
-                <div class="trial-bar"><div id="trialFill" class="trial-fill"></div></div>
-            </div>
-        </div>
 
-        <div id="authCard" class="card" style="margin-top: 16px;">
-            <h2>Owner Login / Sign Up</h2>
-            <div class="row">
-                <div>
-                    <label>Email</label>
-                    <input id="authEmail" type="email" placeholder="owner@restaurant.com" />
-                </div>
-                <div>
-                    <label>Password</label>
-                    <input id="authPassword" type="password" placeholder="Min 6 characters" />
-                </div>
-            </div>
-            <div class="row">
-                <button id="loginBtn" type="button">Login</button>
-                <button id="signupBtn" type="button" class="secondary">Create Owner Account</button>
-            </div>
-        </div>
+    <!-- HOME PAGE -->
+    <section id="homePage">
+        <header class="main-header">
+            <h1 id="createBusiness">Create Your <span>Business</span></h1>
+            <div class="gold-line"></div>
+        </header>
+    </section>
 
-        <div id="dashArea" class="hidden">
-            <div class="grid">
-                <div class="card">
-                    <div style="display:flex; justify-content:space-between; align-items:center;">
-                        <h2>1. Restaurant Profile</h2>
-                        <button id="logoutBtn" type="button" class="secondary" style="width:auto; margin:0; padding:6px 12px;">Logout</button>
+    <!-- REGISTRATION -->
+    <section id="setupPage" class="setup-page">
+        <div class="setup-container">
+
+            <div class="form-heading">
+                <p class="welcome-text">WELCOME TO YOUR BUSINESS</p>
+                <h2>Let's set up your<br>business <span>now</span></h2>
+                <p class="subtitle">Tell us a bit about your business to get started.</p>
+            </div>
+
+            <!-- STEP 1 -->
+            <div id="step1" class="step-content">
+                <button type="button" class="back-button" id="homeBack">← Back</button>
+
+                <form id="businessForm">
+                    <div class="form-group">
+                        <label>Owner Name</label>
+                        <input type="text" id="ownerName" placeholder="Enter owner name" required>
                     </div>
-                    <label>Restaurant Name</label>
-                    <input id="bizName" type="text" placeholder="e.g. Royal Zaika" />
-                    <label>Tagline</label>
-                    <input id="bizTagline" type="text" placeholder="Freshly cooked, served hot" />
-                    <label>Theme Color</label>
-                    <input id="bizColor" type="color" value="#f5bd35" />
-                    <button id="saveBizBtn" type="button">Save / Create Restaurant</button>
-                    <div class="muted" style="margin-top:8px;">Active Business ID: <span id="bizIdText">-</span></div>
-                </div>
 
-                <div class="card">
-                    <h2>2. Upload & AI Scan Menu</h2>
-                    <label>Menu Photo / PDF</label>
-                    <input id="menuFile" type="file" accept="image/*,application/pdf" />
-                    <button id="scanBtn" type="button">Upload + Scan with AI + Save Items</button>
-                    <div class="muted" style="margin-top:8px;">Bucket: <code>menu-uploads</code> • Function: <code>scan-menu</code></div>
-                </div>
-            </div>
-
-            <div class="card" style="margin-top: 16px;">
-                <h2>3. Customer Table QR Code</h2>
-                <div class="row">
-                    <div>
-                        <label>Table Number</label>
-                        <input id="tableNum" type="text" value="1" />
+                    <div class="form-group">
+                        <label>Business Name</label>
+                        <input type="text" id="businessName" placeholder="Enter business name" required>
                     </div>
-                    <div style="display:flex; align-items:flex-end;">
-                        <button id="genQrBtn" type="button">Generate QR Link</button>
+
+                    <div class="form-group">
+                        <label>Business Category</label>
+                        <select id="businessCategory" required>
+                            <option value="">Select Business Category</option>
+                            <option value="Restaurant">Restaurant</option>
+                            <option value="Clothing Store">Clothing Store</option>
+                            <option value="Jewellery Store">Jewellery Store</option>
+                            <option value="Electronics">Electronics</option>
+                            <option value="Grocery Store">Grocery Store</option>
+                            <option value="Beauty & Salon">Beauty & Salon</option>
+                            <option value="Hotel">Hotel</option>
+                            <option value="Other">Other</option>
+                        </select>
                     </div>
-                </div>
-                <div class="muted" style="margin-top:8px;">QR URL: <span id="qrUrlText">-</span></div>
-                <div id="qrBox" class="hidden"></div>
+
+                    <button type="submit" class="continue-button">Continue →</button>
+                </form>
             </div>
 
-            <div class="card" style="margin-top: 16px;">
-                <h2>Saved Menu Items</h2>
-                <table>
-                    <thead>
-                        <tr>
-                            <th>Category</th>
-                            <th>Dish</th>
-                            <th>Diet</th>
-                            <th>Price (₹)</th>
-                        </tr>
-                    </thead>
-                    <tbody id="itemsBody">
-                        <tr><td colspan="4" class="muted">Abhi koi item save nahi hua.</td></tr>
-                    </tbody>
-                </table>
+            <!-- STEP 2 -->
+            <div id="step2" class="step-content" hidden>
+                <button type="button" class="back-button" id="stepBack">← Back</button>
+
+                <form id="detailsForm">
+                    <div class="form-group">
+                        <label>Shop Details</label>
+                        <input type="text" id="shopDetails" placeholder="Enter shop details" required>
+                    </div>
+
+                    <div class="form-group">
+                        <label>Opening Time</label>
+                        <input type="time" id="openingTime" required>
+                    </div>
+
+                    <div class="form-group">
+                        <label>Closing Time</label>
+                        <input type="time" id="closingTime" required>
+                    </div>
+
+                    <div class="form-group">
+                        <label>Business Description</label>
+                        <textarea id="businessDescription" rows="5" placeholder="Describe your business..." required></textarea>
+                    </div>
+
+                    <div class="form-group">
+                        <label>Business Location</label>
+                        <input type="text" id="businessLocation" placeholder="Enter business location" required>
+                    </div>
+
+                    <button type="submit" class="continue-button">Continue →</button>
+                </form>
             </div>
+
+            <!-- STEP 3 -->
+            <div id="step3" class="step-content" hidden>
+                <button type="button" class="back-button" id="verifyBack">← Back</button>
+
+                <div class="verification-heading">
+                    <div class="phone-icon">✆</div>
+                    <h3>Verify Your Registered<br>Mobile Number</h3>
+                    <p>Enter your registered mobile number.</p>
+                </div>
+
+                <form id="mobileForm">
+                    <div class="form-group">
+                        <label>Registered Mobile Number</label>
+                        <div class="password-wrapper">
+                            <input type="password" id="mobileNumber"
+                                   placeholder="Enter 10 digit number"
+                                   maxlength="10" inputmode="numeric"
+                                   pattern="[0-9]{10}" required>
+                            <button type="button" class="show-button"
+                                    data-toggle="mobileNumber">
+                                Show
+                            </button>
+                        </div>
+                    </div>
+                    <button type="submit" class="continue-button">Send OTP →</button>
+                </form>
+
+                <div id="otpSection" hidden>
+                    <div class="form-group">
+                        <label>Enter One Time Password</label>
+                        <div class="password-wrapper">
+                            <input type="password" id="otpInput"
+                                   placeholder="Enter 6 digit OTP"
+                                   maxlength="6" inputmode="numeric">
+                            <button type="button" class="show-button"
+                                    data-toggle="otpInput">
+                                Show
+                            </button>
+                        </div>
+                    </div>
+                    <button type="button" class="continue-button" id="verifyOTP">
+                        Verify & Continue →
+                    </button>
+                    <p id="otpMessage" class="otp-message"></p>
+                </div>
+            </div>
+
         </div>
+    </section>
 
-        <div id="statusBox" class="status">Ready. Pehle script.js mein SUPABASE_URL aur SUPABASE_ANON_KEY daalo.</div>
-    </div>
+    <!-- DASHBOARD -->
+    <section id="dashboard" hidden>
 
-    <script type="module" src="./script.js"></script>
+        <header class="dash-topbar">
+            <button id="menuToggle" class="menu-toggle">☰</button>
+            <div class="dash-brand">
+                <span id="dashBusinessName">Business Name</span>
+            </div>
+            <div class="top-actions">
+                <button type="button" title="Notifications">♧</button>
+                <button type="button" title="Settings">⚙</button>
+            </div>
+        </header>
+
+        <div class="dashboard-layout">
+
+            <aside class="sidebar" id="sidebar">
+                <div class="sidebar-brand">
+                    <span class="brand-icon">♟</span>
+                    <span>Create Your<br>Business</span>
+                </div>
+                <nav id="dashboardNav"></nav>
+            </aside>
+
+            <main class="dashboard-main">
+
+                <div class="dashboard-cover" id="dashboardCover">
+                    <div class="welcome-content">
+                        <p>WELCOME TO</p>
+                        <h1 id="welcomeOwner">Owner Name</h1>
+                        <div class="premium-label" id="categoryLabel">
+                            BUSINESS DASHBOARD
+                        </div>
+                    </div>
+                </div>
+
+                <div class="dashboard-info" id="dashboardInfo">
+                    <div class="dashboard-heading">
+                        <div>
+                            <h2 id="panelTitle">Dashboard</h2>
+                            <p id="panelDescription">Manage your business from one place.</p>
+                        </div>
+                        <span id="businessStatus">● Business Profile</span>
+                    </div>
+
+                    <div class="dashboard-panel" id="dashboardPanel">
+                        <h3 id="panelWelcome">Welcome to your business</h3>
+                        <p id="panelBusinessDescription"></p>
+                    </div>
+                </div>
+
+            </main>
+        </div>
+    </section>
+
+    <!-- QR CODE LIBRARY + MODULE SCRIPT -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+    <script type="module" src="script.js"></script>
+
 </body>
 </html>

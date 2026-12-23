@@ -911,7 +911,7 @@ body {
         color: #f5bd35
     }
 
-/* ORDINARY SECTION CARDS */
+/* ORDINARY SECTION CARDS + SUPABASE/MENU/QR CONTROLS */
 .dashboard-panel {
     background: #101015;
     border: 1px solid #23232e;
@@ -937,6 +937,11 @@ body {
     cursor: pointer
 }
 
+    .tool-button:disabled {
+        opacity: .55;
+        cursor: not-allowed
+    }
+
     .tool-button.secondary {
         background: transparent;
         color: #f5bd35
@@ -947,6 +952,65 @@ body {
     flex-wrap: wrap;
     gap: 10px;
     margin-top: 12px
+}
+
+.tool-input, .tool-file {
+    width: 100%;
+    padding: 11px 13px;
+    border-radius: 8px;
+    background: #0c0b12;
+    border: 1px solid #353545;
+    color: #fff;
+    font-size: 14px;
+    margin-top: 8px
+}
+
+.tool-status {
+    margin-top: 12px;
+    padding: 10px 12px;
+    border-radius: 8px;
+    background: #0c0c12;
+    border: 1px solid #2b2b3a;
+    color: #e4e4e7;
+    font-size: 13px;
+    white-space: pre-wrap
+}
+
+    .tool-status.ok {
+        border-color: #1f5c30;
+        color: #bbf7d0
+    }
+
+    .tool-status.err {
+        border-color: #7f1d1d;
+        color: #fecaca
+    }
+
+.menu-table {
+    width: 100%;
+    border-collapse: collapse;
+    margin-top: 14px;
+    font-size: 13px
+}
+
+    .menu-table th, .menu-table td {
+        padding: 9px 10px;
+        border-bottom: 1px solid #242430;
+        text-align: left
+    }
+
+    .menu-table th {
+        color: #f5bd35
+    }
+
+.qr-preview-box {
+    margin-top: 14px;
+    padding: 14px;
+    border-radius: 12px;
+    background: #fff;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center
 }
 
 /* RESPONSIVE */
