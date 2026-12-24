@@ -1,6 +1,6 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 
-const SUPABASE_URL = "https://muvypainpsimqooyicox.supabase.co";
+const SUPABASE_URL = "https://muvypainpslmqooyicox.supabase.co";
 const SUPABASE_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im11dnlwYWlucHNpbXFvb3lpY294Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTc5NDIwNTksImV4cCI6MjExMzUxODA1OX0.7l6Mdx24YQwvTW2Ftx5oR03utrKepGJL_Eky9TpgT7E";
 const supabase = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 
@@ -18,6 +18,7 @@ document.addEventListener("DOMContentLoaded", function () {
 
     const TRIAL_DAYS = 7;
     const TRIAL_STORAGE_KEY = "venchor_trial_started_at";
+    const AUTH_STORAGE_KEY = "venchor_auth_session";
 
     let businessData = {};
     let currentBusinessId = localStorage.getItem("venchor_business_id") || null;
@@ -41,6 +42,62 @@ document.addEventListener("DOMContentLoaded", function () {
         ["💳", "Subscription Plan"],
         ["?", "Help & Support"]
     ];
+
+    function getSavedSession() {
+        try {
+            const raw = localStorage.getItem(AUTH_STORAGE_KEY);
+            return raw ? JSON.parse(raw) : null;
+        } catch (_err) {
+            return null;
+        }
+    }
+
+    function saveAuthSession(session) {
+        localStorage.setItem(AUTH_STORAGE_KEY, JSON.stringify(session));
+    }
+
+    function clearAuthSession() {
+        localStorage.removeItem(AUTH_STORAGE_KEY);
+        localStorage.removeItem("venchor_business_id");
+        currentBusinessId = null;
+    }
+
+    function ensureTopAuthButton() {
+        let btn = document.getElementById("authActionBtn");
+        if (!btn) {
+            btn = document.createElement("button");
+            btn.id = "authActionBtn";
+            btn.type = "button";
+            btn.style.cssText = "position:fixed;top:14px;right:16px;z-index:9999;padding:8px 14px;border-radius:8px;border:1px solid #f5bd35;background:#18181b;color:#f5bd35;font-weight:600;cursor:pointer;";
+            document.body.appendChild(btn);
+        }
+
+        const session = getSavedSession();
+        if (session?.loggedIn) {
+            btn.textContent = "Logout";
+            btn.onclick = () => {
+                clearAuthSession();
+                if (dashboard) dashboard.hidden = true;
+                if (setupPage) {
+                    setupPage.hidden = true;
+                    setupPage.classList.remove("active");
+                }
+                if (homePage) homePage.hidden = false;
+                ensureTopAuthButton();
+            };
+        } else {
+            btn.textContent = "Login";
+            btn.onclick = () => {
+                if (homePage) homePage.hidden = true;
+                if (dashboard) dashboard.hidden = true;
+                if (setupPage) {
+                    setupPage.hidden = false;
+                    setupPage.classList.add("active");
+                }
+                showStep(step3 || step1);
+            };
+        }
+    }
 
     function loadTrialStart() {
         const saved = Number(localStorage.getItem(TRIAL_STORAGE_KEY));
@@ -127,8 +184,8 @@ document.addEventListener("DOMContentLoaded", function () {
                 localStorage.setItem("venchor_business_id", currentBusinessId);
                 return currentBusinessId;
             }
-        } catch (_err) {
-            // Keep UI working even before auth/RLS is configured
+        } catch (err) {
+            console.warn("Business sync failed:", err);
         }
         return currentBusinessId;
     }
@@ -231,6 +288,15 @@ document.addEventListener("DOMContentLoaded", function () {
         recentActivities = [];
         addActivity(`Business profile created for ${businessData.name}`);
         addActivity("7 Days Free Plan activated");
+        saveAuthSession({
+            loggedIn: true,
+            mobile: $("mobileNumber")?.value.trim() || "",
+            owner: businessData.owner || "",
+            businessName: businessData.name || "",
+            category: businessData.category || "Restaurant",
+            location: businessData.location || "",
+            savedAt: Date.now()
+        });
         await syncBusinessToSupabase();
         createDashboard();
     });
@@ -298,6 +364,7 @@ document.addEventListener("DOMContentLoaded", function () {
         homePage.hidden = true;
         dashboard.hidden = false;
         showDashboardOverview();
+        ensureTopAuthButton();
     }
 
     function showDashboardOverview() {
@@ -623,4 +690,15 @@ document.addEventListener("DOMContentLoaded", function () {
     });
 
     loadTrialStart();
+    const existingSession = getSavedSession();
+    if (existingSession?.loggedIn) {
+        businessData.owner = businessData.owner || existingSession.owner || "";
+        businessData.name = businessData.name || existingSession.businessName || "";
+        businessData.category = businessData.category || existingSession.category || "Restaurant";
+        businessData.location = businessData.location || existingSession.location || "";
+        addActivity("Restored saved demo session");
+        loadMenuItemsFromSupabase().finally(() => createDashboard());
+    } else {
+        ensureTopAuthButton();
+    }
 });
