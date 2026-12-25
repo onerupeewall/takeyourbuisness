@@ -11,6 +11,7 @@ document.addEventListener("DOMContentLoaded", function () {
     const homePage = $("homePage");
     const setupPage = $("setupPage");
     const dashboard = $("dashboard");
+    const customerMenuView = $("customerMenuView");
 
     const step1 = $("step1");
     const step2 = $("step2");
@@ -20,8 +21,14 @@ document.addEventListener("DOMContentLoaded", function () {
     const TRIAL_STORAGE_KEY = "venchor_trial_started_at";
     const AUTH_STORAGE_KEY = "venchor_auth_session";
 
+    const urlParams = new URLSearchParams(window.location.search);
+    const qrMenuBusinessId = (urlParams.get("menu") || "").trim();
+    const isCustomerQrMode = Boolean(qrMenuBusinessId);
+
     let businessData = {};
-    let currentBusinessId = localStorage.getItem("venchor_business_id") || null;
+    let currentBusinessId = isCustomerQrMode
+        ? qrMenuBusinessId
+        : (localStorage.getItem("venchor_business_id") || null);
     let trialStartedAt = Date.now();
     let recentActivities = [];
     let selectedRange = "7 Days";
@@ -43,6 +50,16 @@ document.addEventListener("DOMContentLoaded", function () {
         ["?", "Help & Support"]
     ];
 
+    function escapeHTML(value) {
+        return String(value ?? "").replace(/[&<>"']/g, char => ({
+            "&": "&amp;",
+            "<": "&lt;",
+            ">": "&gt;",
+            '"': "&quot;",
+            "'": "&#39;"
+        })[char]);
+    }
+
     function getSavedSession() {
         try {
             const raw = localStorage.getItem(AUTH_STORAGE_KEY);
@@ -63,7 +80,12 @@ document.addEventListener("DOMContentLoaded", function () {
     }
 
     function ensureTopAuthButton() {
-        let btn = document.getElementById("authActionBtn");
+        if (isCustomerQrMode) {
+            $("authActionBtn")?.remove();
+            return;
+        }
+
+        let btn = $("authActionBtn");
         if (!btn) {
             btn = document.createElement("button");
             btn.id = "authActionBtn";
@@ -147,6 +169,7 @@ document.addEventListener("DOMContentLoaded", function () {
     }
 
     async function syncBusinessToSupabase() {
+        if (isCustomerQrMode) return currentBusinessId;
         try {
             const { data: authData } = await supabase.auth.getSession();
             const user = authData?.session?.user || null;
@@ -191,7 +214,10 @@ document.addEventListener("DOMContentLoaded", function () {
     }
 
     async function loadMenuItemsFromSupabase() {
-        if (!currentBusinessId) return;
+        if (!currentBusinessId) {
+            menuItemsCache = [];
+            return;
+        }
         const { data, error } = await supabase
             .from("menu_items")
             .select("*")
@@ -204,27 +230,151 @@ document.addEventListener("DOMContentLoaded", function () {
     }
 
     async function uploadMenuFileToBucket(file) {
+        if (isCustomerQrMode) throw new Error("Read-only mode");
         const bizKey = currentBusinessId || "draft";
-        const ext = (file.name.split(".").pop() || "jpg").toLowerCase();
-        const path = `${bizKey}/${Date.now()}.${ext}`;
+        const ext = (file.name.split(".").pop() || "jpg").toLowerCase().replace(/[^a-z0-9]/g, "") || "jpg";
+        const path = `${bizKey}/${Date.now()}-${Math.random().toString(36).slice(2, 7)}.${ext}`;
 
         const { error } = await supabase.storage
             .from("menu-uploads")
-            .upload(path, file, { upsert: true });
+            .upload(path, file, { cacheControl: "3600", upsert: true });
         if (error) throw error;
 
         const { data } = supabase.storage.from("menu-uploads").getPublicUrl(path);
         return data.publicUrl;
     }
 
-    function getCustomerQrUrl(tableNumber = "1") {
-        const url = new URL("./menu.html", window.location.href);
-        if (currentBusinessId) url.searchParams.set("b", currentBusinessId);
-        url.searchParams.set("table", String(tableNumber || "1").trim());
+    function getPermanentMenuQrUrl() {
+        const url = new URL(window.location.href);
+        url.search = "";
+        url.hash = "";
+        if (currentBusinessId) {
+            url.searchParams.set("menu", currentBusinessId);
+        }
         return url.toString();
     }
 
+    function groupAndFilterMenuItems({ query = "", category = "ALL", diet = "ALL" }) {
+        const q = query.trim().toLowerCase();
+        const filtered = menuItemsCache.filter(item => {
+            const cat = (item.category || "Main Menu").trim();
+            const dietType = item.diet_type || "Veg";
+            const name = (item.name || "").toLowerCase();
+            const desc = (item.description || "").toLowerCase();
+
+            if (category !== "ALL" && cat !== category) return false;
+            if (diet !== "ALL" && dietType !== diet) return false;
+            if (q && !name.includes(q) && !desc.includes(q) && !cat.toLowerCase().includes(q)) return false;
+            return true;
+        });
+
+        const grouped = new Map();
+        for (const item of filtered) {
+            const cat = (item.category || "Main Menu").trim();
+            if (!grouped.has(cat)) grouped.set(cat, []);
+            grouped.get(cat).push(item);
+        }
+        return { total: filtered.length, grouped };
+    }
+
+    function syncCategorySelect(selectEl, currentValue = "ALL") {
+        if (!selectEl) return;
+        const categories = [...new Set(menuItemsCache.map(i => (i.category || "Main Menu").trim()))].sort();
+        selectEl.innerHTML = `<option value="ALL">All Categories</option>` +
+            categories.map(c => `<option value="${escapeHTML(c)}">${escapeHTML(c)}</option>`).join("");
+        selectEl.value = categories.includes(currentValue) ? currentValue : "ALL";
+    }
+
+    function renderMenuCatalogHtml({ query = "", category = "ALL", diet = "ALL", allowDelete = false }) {
+        const { total, grouped } = groupAndFilterMenuItems({ query, category, diet });
+        if (!total) {
+            return `<div class="tool-card" style="margin-top:14px;color:#a1a1aa;">Abhi koi menu item nahi mila.</div>`;
+        }
+
+        return [...grouped.entries()].map(([catName, items]) => {
+            const cards = items.map(item => {
+                const dietType = item.diet_type || "Veg";
+                const priceNum = Number(item.price || 0);
+                const imgHtml = item.image_url
+                    ? `<img class="dish-thumb" src="${escapeHTML(item.image_url)}" alt="${escapeHTML(item.name || "Dish")}" loading="lazy">`
+                    : "";
+
+                // Customer QR mode mein delete/edit bilkul render nahi hoga
+                const deleteBtn = (allowDelete && !isCustomerQrMode)
+                    ? `<div style="margin-top:8px;"><button type="button" class="tool-button danger" data-delete-menu-id="${escapeHTML(item.id)}">Delete</button></div>`
+                    : "";
+
+                return `
+                    <div class="dish-card">
+                        <div style="flex:1;min-width:0;">
+                            <div class="dish-title">
+                                <span class="diet-dot diet-${escapeHTML(dietType)}"></span>
+                                <span>${escapeHTML(item.name || "Dish")}</span>
+                            </div>
+                            ${item.description ? `<div class="dish-desc">${escapeHTML(item.description)}</div>` : ""}
+                            <div class="dish-price">₹${escapeHTML(priceNum.toFixed(0))}</div>
+                            ${deleteBtn}
+                        </div>
+                        ${imgHtml}
+                    </div>
+                `;
+            }).join("");
+
+            return `
+                <section class="menu-category-block">
+                    <h4 class="menu-category-title">${escapeHTML(catName)} (${items.length})</h4>
+                    <div class="menu-cards-grid">${cards}</div>
+                </section>
+            `;
+        }).join("");
+    }
+
+    async function initCustomerReadOnlyMenu() {
+        homePage && (homePage.hidden = true);
+        setupPage && (setupPage.hidden = true);
+        dashboard && (dashboard.hidden = true);
+        if (!customerMenuView) return;
+        customerMenuView.hidden = false;
+
+        const { data: biz } = await supabase
+            .from("businesses")
+            .select("name, tagline")
+            .eq("id", qrMenuBusinessId)
+            .maybeSingle();
+
+        if ($("customerBizName")) {
+            $("customerBizName").textContent = biz?.name || "Digital Menu";
+        }
+        if ($("customerBizMeta")) {
+            $("customerBizMeta").textContent = biz?.tagline || "Permanent QR Menu · Read-Only";
+        }
+
+        await loadMenuItemsFromSupabase();
+        const searchEl = $("customerSearchInput");
+        const catEl = $("customerCategoryFilter");
+        const dietEl = $("customerDietFilter");
+        const catalogEl = $("customerMenuCatalog");
+
+        syncCategorySelect(catEl, "ALL");
+
+        const repaint = () => {
+            if (!catalogEl) return;
+            catalogEl.innerHTML = renderMenuCatalogHtml({
+                query: searchEl?.value || "",
+                category: catEl?.value || "ALL",
+                diet: dietEl?.value || "ALL",
+                allowDelete: false
+            });
+        };
+
+        searchEl?.addEventListener("input", repaint);
+        catEl?.addEventListener("change", repaint);
+        dietEl?.addEventListener("change", repaint);
+        repaint();
+    }
+
     $("createBusiness")?.addEventListener("click", () => {
+        if (isCustomerQrMode) return;
         homePage.hidden = true;
         setupPage.hidden = false;
         setupPage.classList.add("active");
@@ -302,6 +452,7 @@ document.addEventListener("DOMContentLoaded", function () {
     });
 
     function navigateToSection(sectionName) {
+        if (isCustomerQrMode) return;
         const navButtons = Array.from(document.querySelectorAll("#dashboardNav .nav-item"));
         navButtons.forEach(btn => {
             btn.classList.toggle("active", btn.dataset.section === sectionName);
@@ -331,6 +482,7 @@ document.addEventListener("DOMContentLoaded", function () {
     }
 
     function createDashboard() {
+        if (isCustomerQrMode) return;
         const brandEl = $("dashBusinessName");
         if (brandEl) {
             brandEl.innerHTML = `VENCHOR <span class="dash-brand-pill">${escapeHTML(businessData.name || "RESTAURANT")}</span>`;
@@ -366,7 +518,6 @@ document.addEventListener("DOMContentLoaded", function () {
         showDashboardOverview();
         ensureTopAuthButton();
     }
-
     function showDashboardOverview() {
         if ($("dashboardCover")) $("dashboardCover").style.display = "none";
         if ($("dashboardInfo")) $("dashboardInfo").style.display = "block";
@@ -439,8 +590,8 @@ document.addEventListener("DOMContentLoaded", function () {
                     <div class="kpi-sub">Supabase menu_items</div>
                 </div>
                 <div class="kpi-card">
-                    <div class="kpi-top"><div class="kpi-icon">▦</div><div class="kpi-label">QR Ready</div></div>
-                    <div class="kpi-value">${currentBusinessId ? "YES" : "NO"}</div>
+                    <div class="kpi-top"><div class="kpi-icon">▦</div><div class="kpi-label">Permanent QR</div></div>
+                    <div class="kpi-value">${currentBusinessId ? "READY" : "SYNC"}</div>
                     <div class="kpi-sub">Digital QR tab</div>
                 </div>
                 <div class="kpi-card">
@@ -509,20 +660,6 @@ document.addEventListener("DOMContentLoaded", function () {
         });
     }
 
-    function renderMenuTableHtml() {
-        if (!menuItemsCache.length) {
-            return `<tr><td colspan="4" style="color:#a1a1aa;">Abhi koi menu item save nahi hua.</td></tr>`;
-        }
-        return menuItemsCache.map(item => `
-            <tr>
-                <td>${escapeHTML(item.category || "Main Menu")}</td>
-                <td>${escapeHTML(item.name || "Dish")}</td>
-                <td>${escapeHTML(item.diet_type || "Veg")}</td>
-                <td>₹${escapeHTML(Number(item.price || 0).toFixed(0))}</td>
-            </tr>
-        `).join("");
-    }
-
     async function showOrdinarySection(name) {
         if ($("dashboardCover")) $("dashboardCover").style.display = "none";
         if ($("dashboardInfo")) $("dashboardInfo").style.display = "block";
@@ -537,21 +674,43 @@ document.addEventListener("DOMContentLoaded", function () {
             await loadMenuItemsFromSupabase();
             panel.innerHTML = `
                 <div class="tool-card">
-                    <h3>Upload Menu &amp; AI Scan</h3>
-                    <p style="color:#a1a1aa;margin-top:6px;">Bucket: <code>menu-uploads</code> · Edge Function: <code>scan-menu</code></p>
-                    <input type="file" id="menuUploadInput" class="tool-file" accept="image/*,application/pdf">
-                    <div class="tool-actions">
-                        <button type="button" class="tool-button" id="uploadOnlyBtn">Upload File</button>
-                        <button type="button" class="tool-button" id="aiScanBtn">✨ AI Scan &amp; Save Menu</button>
-                        <button type="button" class="tool-button secondary" data-jump="Dashboard">Back to Dashboard</button>
-                    </div>
+                    <h3>Add Menu Item (Manual · Swiggy/Zomato Style)</h3>
+                    <p style="color:#a1a1aa;margin-top:6px;">Chahe 1 item ho ya 1000, yahan save hote hi aapke permanent QR menu mein update ho jayega.</p>
+
+                    <form id="manualMenuForm" class="menu-form-grid">
+                        <input type="text" id="menuCategory" class="tool-input" placeholder="Category (e.g. Burgers, Biryani)" required>
+                        <input type="text" id="menuDishName" class="tool-input" placeholder="Dish Name (e.g. Paneer Burger)" required>
+                        <select id="menuDiet" class="tool-input">
+                            <option value="Veg">Veg</option>
+                            <option value="Non-Veg">Non-Veg</option>
+                            <option value="Egg">Egg</option>
+                        </select>
+                        <input type="number" id="menuPrice" class="tool-input" placeholder="Price in ₹ (e.g. 149)" min="0" step="1" required>
+                        <input type="text" id="menuDesc" class="tool-input menu-form-full" placeholder="Short description (optional)">
+                        <input type="file" id="menuImageFile" class="tool-file menu-form-full" accept="image/*">
+                        <div class="tool-actions menu-form-full">
+                            <button type="submit" class="tool-button" id="saveMenuItemBtn">Save Menu Item</button>
+                            <button type="button" class="tool-button secondary" id="openQrPreviewBtn">Preview Customer QR Menu</button>
+                            <button type="button" class="tool-button secondary" data-jump="Dashboard">Back to Dashboard</button>
+                        </div>
+                    </form>
+
                     <div id="menuToolStatus" class="tool-status">Ready.</div>
-                    <table class="menu-table">
-                        <thead>
-                            <tr><th>Category</th><th>Dish</th><th>Diet</th><th>Price</th></tr>
-                        </thead>
-                        <tbody id="menuItemsTbody">${renderMenuTableHtml()}</tbody>
-                    </table>
+
+                    <div class="menu-filter-bar">
+                        <input type="search" id="ownerMenuSearch" class="tool-input" placeholder="Search saved dishes...">
+                        <select id="ownerCategoryFilter" class="tool-input">
+                            <option value="ALL">All Categories</option>
+                        </select>
+                        <select id="ownerDietFilter" class="tool-input">
+                            <option value="ALL">All Diet</option>
+                            <option value="Veg">Veg</option>
+                            <option value="Non-Veg">Non-Veg</option>
+                            <option value="Egg">Egg</option>
+                        </select>
+                    </div>
+
+                    <div id="ownerMenuCatalog"></div>
                 </div>
             `;
 
@@ -564,79 +723,119 @@ document.addEventListener("DOMContentLoaded", function () {
                 el.className = `tool-status ${type}`.trim();
             };
 
-            $("uploadOnlyBtn")?.addEventListener("click", async () => {
-                const file = $("menuUploadInput")?.files?.[0];
-                if (!file) return setMenuStatus("Pehle menu photo ya PDF select karo.", "err");
-                try {
-                    const bizId = currentBusinessId || await syncBusinessToSupabase();
-                    if (!bizId) throw new Error("Business ID nahi mila.");
-                    setMenuStatus("File upload ho rahi hai...");
-                    const url = await uploadMenuFileToBucket(file);
-                    await supabase.from("businesses").update({ menu_file_url: url }).eq("id", bizId);
-                    addActivity("Menu file uploaded to Supabase");
-                    setMenuStatus(`Uploaded: ${url}`, "ok");
-                } catch (err) {
-                    setMenuStatus("Upload error: " + (err.message || String(err)), "err");
-                }
+            const searchEl = $("ownerMenuSearch");
+            const catEl = $("ownerCategoryFilter");
+            const dietEl = $("ownerDietFilter");
+            const catalogEl = $("ownerMenuCatalog");
+
+            const repaintOwnerMenu = () => {
+                syncCategorySelect(catEl, catEl?.value || "ALL");
+                if (!catalogEl) return;
+                catalogEl.innerHTML = renderMenuCatalogHtml({
+                    query: searchEl?.value || "",
+                    category: catEl?.value || "ALL",
+                    diet: dietEl?.value || "ALL",
+                    allowDelete: true
+                });
+            };
+
+            searchEl?.addEventListener("input", repaintOwnerMenu);
+            catEl?.addEventListener("change", repaintOwnerMenu);
+            dietEl?.addEventListener("change", repaintOwnerMenu);
+
+            $("openQrPreviewBtn")?.addEventListener("click", async () => {
+                const bizId = currentBusinessId || await syncBusinessToSupabase();
+                if (!bizId) return setMenuStatus("Pehle business sync karo.", "err");
+                window.open(getPermanentMenuQrUrl(), "_blank", "noopener");
             });
 
-            $("aiScanBtn")?.addEventListener("click", async () => {
-                const file = $("menuUploadInput")?.files?.[0];
-                if (!file) return setMenuStatus("Pehle menu photo ya PDF select karo.", "err");
-                const btn = $("aiScanBtn");
+            $("manualMenuForm")?.addEventListener("submit", async e => {
+                e.preventDefault();
+                const btn = $("saveMenuItemBtn");
+                const category = $("menuCategory")?.value.trim() || "";
+                const name = $("menuDishName")?.value.trim() || "";
+                const diet_type = $("menuDiet")?.value || "Veg";
+                const price = Number($("menuPrice")?.value || 0);
+                const description = $("menuDesc")?.value.trim() || "";
+                const file = $("menuImageFile")?.files?.[0] || null;
+
+                if (!category || !name) {
+                    return setMenuStatus("Category aur dish name dono bharo.", "err");
+                }
+
                 try {
                     btn.disabled = true;
                     const bizId = currentBusinessId || await syncBusinessToSupabase();
                     if (!bizId) throw new Error("Business ID nahi mila.");
 
-                    setMenuStatus("1/3 Menu upload ho raha hai...");
-                    const fileUrl = await uploadMenuFileToBucket(file);
-                    await supabase.from("businesses").update({ menu_file_url: fileUrl }).eq("id", bizId);
+                    setMenuStatus("Photo upload ho rahi hai (agar select ki hai)...");
+                    let image_url = "";
+                    if (file) {
+                        image_url = await uploadMenuFileToBucket(file);
+                    }
 
-                    setMenuStatus("2/3 Gemini AI scan kar raha hai...");
-                    const { data: scanned, error: fnErr } = await supabase.functions.invoke("scan-menu", {
-                        body: { fileUrl }
-                    });
-                    if (fnErr) throw fnErr;
-
-                    const items = Array.isArray(scanned?.items) ? scanned.items : [];
-                    if (!items.length) throw new Error("AI ne koi menu items nahi nikale.");
-
-                    setMenuStatus(`3/3 ${items.length} items save ho rahe hain...`);
-                    const rows = items.map(it => ({
+                    setMenuStatus("Menu item save ho raha hai...");
+                    const { error } = await supabase.from("menu_items").insert({
                         business_id: bizId,
-                        category: it.category || "Main Menu",
-                        name: it.name || "Dish",
-                        price: Number(it.price) || 0,
-                        diet_type: it.diet_type || "Veg",
-                        description: it.description || "",
+                        category,
+                        name,
+                        price,
+                        diet_type,
+                        description,
+                        image_url,
                         is_available: true
-                    }));
+                    });
+                    if (error) throw error;
 
-                    const { error: insErr } = await supabase.from("menu_items").insert(rows);
-                    if (insErr) throw insErr;
-
+                    e.target.reset();
                     await loadMenuItemsFromSupabase();
-                    $("menuItemsTbody").innerHTML = renderMenuTableHtml();
-                    addActivity(`AI scanned & saved ${rows.length} menu items`);
-                    setMenuStatus(`Done! ${rows.length} items saved.`, "ok");
+                    repaintOwnerMenu();
+                    addActivity(`Added dish: ${name} (₹${price})`);
+                    setMenuStatus(`Saved "${name}". Permanent QR menu updated.`, "ok");
                 } catch (err) {
-                    setMenuStatus("AI scan error: " + (err.message || String(err)), "err");
+                    setMenuStatus("Save error: " + (err.message || String(err)), "err");
                 } finally {
                     btn.disabled = false;
                 }
             });
+
+            catalogEl?.addEventListener("click", async e => {
+                const delBtn = e.target.closest("[data-delete-menu-id]");
+                if (!delBtn) return;
+                const itemId = delBtn.getAttribute("data-delete-menu-id");
+                if (!itemId || !currentBusinessId) return;
+
+                try {
+                    delBtn.disabled = true;
+                    const { error } = await supabase
+                        .from("menu_items")
+                        .delete()
+                        .eq("id", itemId)
+                        .eq("business_id", currentBusinessId);
+                    if (error) throw error;
+
+                    await loadMenuItemsFromSupabase();
+                    repaintOwnerMenu();
+                    addActivity("Deleted a menu item");
+                    setMenuStatus("Menu item delete ho gaya.", "ok");
+                } catch (err) {
+                    setMenuStatus("Delete error: " + (err.message || String(err)), "err");
+                    delBtn.disabled = false;
+                }
+            });
+
+            repaintOwnerMenu();
             return;
         }
 
         if (name === "Digital QR") {
             panel.innerHTML = `
                 <div class="tool-card">
-                    <h3>Digital QR Code Generator</h3>
-                    <p style="color:#a1a1aa;margin-top:6px;">Table number daalo aur customer ordering QR generate karo.</p>
-                    <input type="text" id="qrTableInput" class="tool-input" value="1" placeholder="Table number (e.g. 1, VIP-2)">
+                    <h3>Permanent Digital Menu QR</h3>
+                    <p style="color:#a1a1aa;margin-top:6px;">Yeh QR permanent hai — chahe 1 item ho ya 1000, customer isi QR se read-only menu dekhenge (no edit/delete).</p>
                     <div class="tool-actions">
-                        <button type="button" class="tool-button" id="generateQrBtn">Generate QR Code</button>
+                        <button type="button" class="tool-button" id="generateQrBtn">Show Permanent QR</button>
+                        <button type="button" class="tool-button secondary" id="copyQrBtn">Copy Link</button>
                         <button type="button" class="tool-button secondary" data-jump="Dashboard">Back to Dashboard</button>
                     </div>
                     <div id="qrLinkText" class="tool-status">Business ID: ${escapeHTML(currentBusinessId || "Not synced yet")}</div>
@@ -646,20 +845,36 @@ document.addEventListener("DOMContentLoaded", function () {
 
             panel.querySelector("[data-jump]")?.addEventListener("click", () => navigateToSection("Dashboard"));
 
-            $("generateQrBtn")?.addEventListener("click", async () => {
+            const renderQr = async () => {
                 if (!currentBusinessId) await syncBusinessToSupabase();
-                const tableVal = $("qrTableInput")?.value || "1";
-                const qrUrl = getCustomerQrUrl(tableVal);
+                const qrUrl = getPermanentMenuQrUrl();
                 const box = $("qrCanvasBox");
                 box.hidden = false;
                 box.innerHTML = "";
                 if (typeof window.QRCode === "function") {
-                    new window.QRCode(box, { text: qrUrl, width: 190, height: 190 });
+                    new window.QRCode(box, { text: qrUrl, width: 210, height: 210 });
                 }
-                $("qrLinkText").textContent = `QR Link: ${qrUrl}`;
+                $("qrLinkText").textContent = `Permanent QR Link: ${qrUrl}`;
                 $("qrLinkText").className = "tool-status ok";
-                addActivity(`Generated QR for Table ${tableVal}`);
+                return qrUrl;
+            };
+
+            $("generateQrBtn")?.addEventListener("click", async () => {
+                await renderQr();
+                addActivity("Opened permanent menu QR");
             });
+
+            $("copyQrBtn")?.addEventListener("click", async () => {
+                const qrUrl = await renderQr();
+                try {
+                    await navigator.clipboard.writeText(qrUrl);
+                    $("qrLinkText").textContent = `Copied: ${qrUrl}`;
+                } catch {
+                    $("qrLinkText").textContent = `Copy manually: ${qrUrl}`;
+                }
+            });
+
+            await renderQr();
             return;
         }
 
@@ -675,21 +890,17 @@ document.addEventListener("DOMContentLoaded", function () {
         panel.querySelector("[data-jump]")?.addEventListener("click", () => navigateToSection("Dashboard"));
     }
 
-    function escapeHTML(value) {
-        return String(value ?? "").replace(/[&<>"']/g, char => ({
-            "&": "&amp;",
-            "<": "&lt;",
-            ">": "&gt;",
-            '"': "&quot;",
-            "'": "&#39;"
-        })[char]);
-    }
-
     $("menuToggle")?.addEventListener("click", () => {
         $("sidebar")?.classList.toggle("open");
     });
 
     loadTrialStart();
+
+    if (isCustomerQrMode) {
+        initCustomerReadOnlyMenu();
+        return;
+    }
+
     const existingSession = getSavedSession();
     if (existingSession?.loggedIn) {
         businessData.owner = businessData.owner || existingSession.owner || "";

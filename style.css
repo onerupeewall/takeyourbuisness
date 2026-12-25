@@ -349,7 +349,7 @@ body {
     width: 100%
 }
 
-/* SIDEBAR (VENCHOR) */
+/* SIDEBAR */
 .sidebar {
     width: 285px;
     min-width: 285px;
@@ -911,7 +911,7 @@ body {
         color: #f5bd35
     }
 
-/* ORDINARY SECTION CARDS + SUPABASE/MENU/QR CONTROLS */
+/* SECTION CARDS + MANUAL MENU / QR CONTROLS */
 .dashboard-panel {
     background: #101015;
     border: 1px solid #23232e;
@@ -925,6 +925,17 @@ body {
     border-radius: 12px;
     padding: 20px;
     margin-bottom: 16px
+}
+
+.menu-form-grid {
+    display: grid;
+    grid-template-columns: repeat(2,minmax(0,1fr));
+    gap: 12px;
+    margin-top: 12px
+}
+
+.menu-form-full {
+    grid-column: 1 / -1
 }
 
 .tool-button {
@@ -947,6 +958,14 @@ body {
         color: #f5bd35
     }
 
+    .tool-button.danger {
+        background: #2b1418;
+        border-color: #7f1d1d;
+        color: #fecaca;
+        padding: 6px 11px;
+        font-size: 12px
+    }
+
 .tool-actions {
     display: flex;
     flex-wrap: wrap;
@@ -961,8 +980,7 @@ body {
     background: #0c0b12;
     border: 1px solid #353545;
     color: #fff;
-    font-size: 14px;
-    margin-top: 8px
+    font-size: 14px
 }
 
 .tool-status {
@@ -973,7 +991,8 @@ body {
     border: 1px solid #2b2b3a;
     color: #e4e4e7;
     font-size: 13px;
-    white-space: pre-wrap
+    white-space: pre-wrap;
+    word-break: break-word
 }
 
     .tool-status.ok {
@@ -986,22 +1005,99 @@ body {
         color: #fecaca
     }
 
-.menu-table {
-    width: 100%;
-    border-collapse: collapse;
-    margin-top: 14px;
-    font-size: 13px
+.menu-filter-bar {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    margin: 16px 0
 }
 
-    .menu-table th, .menu-table td {
-        padding: 9px 10px;
-        border-bottom: 1px solid #242430;
-        text-align: left
+    .menu-filter-bar > input {
+        flex: 1 1 220px
     }
 
-    .menu-table th {
-        color: #f5bd35
+    .menu-filter-bar > select {
+        width: auto;
+        min-width: 150px
     }
+
+.menu-category-block {
+    margin-top: 20px
+}
+
+.menu-category-title {
+    font-size: 17px;
+    color: #f5bd35;
+    padding-bottom: 8px;
+    border-bottom: 1px solid #262632;
+    margin-bottom: 12px
+}
+
+.menu-cards-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill,minmax(290px,1fr));
+    gap: 12px
+}
+
+.dish-card {
+    display: flex;
+    justify-content: space-between;
+    gap: 12px;
+    background: #14141c;
+    border: 1px solid #262633;
+    border-radius: 12px;
+    padding: 12px
+}
+
+.dish-title {
+    font-weight: 800;
+    font-size: 15px;
+    display: flex;
+    align-items: center;
+    gap: 7px
+}
+
+.dish-desc {
+    color: #a1a1aa;
+    font-size: 12px;
+    margin-top: 5px;
+    line-height: 1.4
+}
+
+.dish-price {
+    color: #f5bd35;
+    font-weight: 800;
+    margin-top: 8px;
+    font-size: 14px
+}
+
+.dish-thumb {
+    width: 84px;
+    height: 84px;
+    object-fit: cover;
+    border-radius: 10px;
+    flex-shrink: 0;
+    background: #0b0b10
+}
+
+.diet-dot {
+    width: 9px;
+    height: 9px;
+    border-radius: 50%;
+    flex-shrink: 0
+}
+
+.diet-Veg {
+    background: #22c55e
+}
+
+.diet-Non-Veg {
+    background: #ef4444
+}
+
+.diet-Egg {
+    background: #eab308
+}
 
 .qr-preview-box {
     margin-top: 14px;
@@ -1011,6 +1107,46 @@ body {
     display: inline-flex;
     align-items: center;
     justify-content: center
+}
+
+/* CUSTOMER READ-ONLY QR MENU */
+.customer-menu-page {
+    min-height: 100vh;
+    padding: 24px 16px 48px;
+    background: radial-gradient(circle at top,#1c1608,#060608 55%)
+}
+
+.customer-menu-wrap {
+    max-width: 1020px;
+    margin: 0 auto
+}
+
+.customer-menu-header {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
+    background: #121218;
+    border: 1px solid #282834;
+    border-radius: 16px;
+    padding: 20px
+}
+
+.customer-meta {
+    color: #a1a1aa;
+    font-size: 13px;
+    margin-top: 6px
+}
+
+.customer-readonly-badge {
+    padding: 6px 12px;
+    border-radius: 999px;
+    background: #1f1a0d;
+    border: 1px solid rgba(245,189,53,.45);
+    color: #f5bd35;
+    font-size: 12px;
+    font-weight: 800
 }
 
 /* RESPONSIVE */
@@ -1068,6 +1204,10 @@ body {
 
     .dashboard-main {
         padding: 18px 14px 32px
+    }
+
+    .menu-form-grid {
+        grid-template-columns: 1fr
     }
 
     .quick-grid {

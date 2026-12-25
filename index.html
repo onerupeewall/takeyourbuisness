@@ -199,6 +199,34 @@
         </div>
     </section>
 
+    <!-- CUSTOMER READ-ONLY QR MENU VIEW -->
+    <section id="customerMenuView" class="customer-menu-page" hidden>
+        <div class="customer-menu-wrap">
+            <header class="customer-menu-header">
+                <div>
+                    <h1 id="customerBizName">Digital Menu</h1>
+                    <p id="customerBizMeta" class="customer-meta">Read-only menu</p>
+                </div>
+                <span class="customer-readonly-badge">QR Menu · View Only</span>
+            </header>
+
+            <div class="menu-filter-bar">
+                <input type="search" id="customerSearchInput" class="tool-input" placeholder="Search dishes...">
+                <select id="customerCategoryFilter" class="tool-input">
+                    <option value="ALL">All Categories</option>
+                </select>
+                <select id="customerDietFilter" class="tool-input">
+                    <option value="ALL">All Diet</option>
+                    <option value="Veg">Veg</option>
+                    <option value="Non-Veg">Non-Veg</option>
+                    <option value="Egg">Egg</option>
+                </select>
+            </div>
+
+            <div id="customerMenuCatalog">Loading menu...</div>
+        </div>
+    </section>
+
     <!-- QR CODE LIBRARY + MODULE SCRIPT -->
     <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
     <script type="module" src="script.js"></script>
