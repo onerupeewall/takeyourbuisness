@@ -202,32 +202,59 @@
     <!-- CUSTOMER READ-ONLY QR MENU VIEW -->
     <section id="customerMenuView" class="customer-menu-page" hidden>
         <div class="customer-menu-wrap">
-            <header class="customer-menu-header">
+            <header class="qr-menu-topbar">
                 <div>
                     <h1 id="customerBizName">Digital Menu</h1>
-                    <p id="customerBizMeta" class="customer-meta">Read-only menu</p>
+                    <p id="customerBizMeta" class="customer-meta">Permanent QR Menu · Read-Only</p>
                 </div>
-                <span class="customer-readonly-badge">QR Menu · View Only</span>
+                <button type="button" id="customerSearchToggle" class="qr-icon-btn" title="Search">🔍</button>
             </header>
 
-            <div class="menu-filter-bar">
-                <input type="search" id="customerSearchInput" class="tool-input" placeholder="Search dishes...">
-                <select id="customerCategoryFilter" class="tool-input">
+            <div id="customerSearchWrap" class="qr-search-wrap" hidden>
+                <input type="search" id="customerSearchInput" class="qr-search-input" placeholder="Search dishes...">
+            </div>
+
+            <div class="qr-filter-pills">
+                <button type="button" class="qr-pill" id="pillVeg" data-diet="Veg">● Veg</button>
+                <button type="button" class="qr-pill" id="pillNonVeg" data-diet="Non-Veg">▲ Non-Veg</button>
+                <select id="customerCategoryFilter" class="qr-cat-select">
                     <option value="ALL">All Categories</option>
                 </select>
-                <select id="customerDietFilter" class="tool-input">
-                    <option value="ALL">All Diet</option>
-                    <option value="Veg">Veg</option>
-                    <option value="Non-Veg">Non-Veg</option>
-                    <option value="Egg">Egg</option>
-                </select>
+                <button type="button" class="qr-pill" id="pillClearFilters">Reset</button>
             </div>
 
             <div id="customerMenuCatalog">Loading menu...</div>
         </div>
+
+        <div id="customerCartBar" class="qr-cart-bar" hidden>
+            <div>
+                <div id="cartSummaryCount" class="qr-cart-count">0 ITEMS</div>
+                <div id="cartSummaryTotal" class="qr-cart-total">₹0</div>
+            </div>
+            <button type="button" id="openOrderModalBtn" class="qr-cart-btn">Review &amp; Order →</button>
+        </div>
+
+        <div id="orderCheckoutModal" class="qr-modal-backdrop" hidden>
+            <div class="qr-modal-card">
+                <div class="qr-modal-head">
+                    <h3>Your Order</h3>
+                    <button type="button" id="closeOrderModalBtn" class="qr-close-btn">✕</button>
+                </div>
+                <div id="orderCartItemsList" class="qr-modal-items"></div>
+                <div class="qr-modal-fields">
+                    <div id="orderTableRow" class="qr-table-pill">Table: <strong id="orderTableDisplay">QR</strong></div>
+                    <input type="text" id="orderCustomerName" class="tool-input" placeholder="Your Name (required)" required>
+                    <input type="tel" id="orderCustomerPhone" class="tool-input" placeholder="Mobile No. (optional)">
+                </div>
+                <div class="qr-modal-footer">
+                    <div id="orderModalTotal" class="qr-modal-total">Total: ₹0</div>
+                    <button type="button" id="submitCustomerOrderBtn" class="tool-button">Send Order to Kitchen</button>
+                </div>
+                <div id="customerOrderStatus" class="tool-status" hidden></div>
+            </div>
+        </div>
     </section>
 
-    <!-- QR CODE LIBRARY + MODULE SCRIPT -->
     <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
     <script type="module" src="script.js"></script>
 
